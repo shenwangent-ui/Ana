@@ -1,0 +1,6 @@
+{
+  "name": "VeloID — ระบบล็อกอินบุคคลที่ 3 สากล",
+  "description": "ระบบยืนยันตัวตนบุคคลที่ 3 (OAuth 2.0 & OIDC) สำหรับเว็บไซต์และแอปพลิเคชัน ล็อกอินปุ๊บเด้งเข้าแอปทันทีโดยไม่ต้องกรอกข้อมูลซ้ำ",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,181 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net: default deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core Primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 180 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll([
+          'uid', 'email', 'username', 'displayName', 'phone', 'avatarUrl', 'bio', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'email', 'username', 'displayName', 'phone', 'avatarUrl', 'bio', 'createdAt', 'updatedAt'
+        ])
+        && data.uid is string && data.uid == userId && data.uid == request.auth.uid
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 160
+        && data.username is string && data.username.size() >= 1 && data.username.size() <= 40 && data.username.matches('^[a-zA-Z0-9._\\-]+$')
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80
+        && data.phone is string && data.phone.size() <= 32
+        && data.avatarUrl is string && data.avatarUrl.size() >= 1 && data.avatarUrl.size() <= 400
+        && data.bio is string && data.bio.size() <= 200
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidOAuthClient(data, clientId) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'name', 'description', 'platformType', 'appScheme',
+          'redirectUris', 'allowedScopes', 'accentColor', 'isPublicPkce',
+          'isSystemDemo', 'isVerified', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'name', 'description', 'platformType', 'appScheme',
+          'redirectUris', 'allowedScopes', 'accentColor', 'isPublicPkce',
+          'isSystemDemo', 'isVerified', 'createdAt', 'updatedAt'
+        ])
+        && data.id is string && data.id == clientId && data.id.size() >= 4 && data.id.size() <= 64
+        && data.ownerId is string && data.ownerId == request.auth.uid && data.ownerId.size() <= 128
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 80
+        && data.description is string && data.description.size() <= 160
+        && data.platformType in ['web', 'mobile', 'multi']
+        && data.appScheme is string && data.appScheme.size() <= 120
+        && data.redirectUris is list && data.redirectUris.size() >= 1 && data.redirectUris.size() <= 10
+        && data.redirectUris[0] is string && data.redirectUris[0].size() >= 1 && data.redirectUris[0].size() <= 500
+        && data.allowedScopes is list && data.allowedScopes.size() >= 1 && data.allowedScopes.size() <= 6
+        && data.allowedScopes[0] is string && data.allowedScopes.hasOnly(['openid', 'profile', 'email', 'phone'])
+        && data.accentColor is string && data.accentColor.matches('^#[0-9a-fA-F]{6}$')
+        && data.isPublicPkce is bool
+        && data.isSystemDemo is bool && data.isSystemDemo == false
+        && data.isVerified is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidOAuthGrant(data, grantId) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'clientId', 'clientName', 'platformType',
+          'accentColor', 'scope', 'revoked', 'lastUsedAt', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerId', 'clientId', 'clientName', 'platformType',
+          'accentColor', 'scope', 'revoked', 'lastUsedAt', 'createdAt'
+        ])
+        && data.id is string && data.id == grantId && data.id.size() >= 4 && data.id.size() <= 180
+        && data.ownerId is string && data.ownerId == request.auth.uid && data.ownerId.size() <= 128
+        && data.clientId is string && data.clientId.size() >= 4 && data.clientId.size() <= 64 && data.clientId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.clientName is string && data.clientName.size() >= 2 && data.clientName.size() <= 80
+        && data.platformType in ['web', 'mobile', 'multi']
+        && data.accentColor is string && data.accentColor.matches('^#[0-9a-fA-F]{6}$')
+        && data.scope is string && data.scope.size() >= 1 && data.scope.size() <= 200
+        && data.revoked is bool
+        && data.lastUsedAt is timestamp
+        && data.createdAt is timestamp;
+    }
+
+    // Connection test doc check (read-only)
+    match /test/connection {
+      allow get: if true;
+    }
+
+    // Users collection (strict PII isolation: owner only)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isValidId(userId)
+        && isVerifiedUser()
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && isVerifiedUser()
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'phone', 'bio', 'avatarUrl', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    // Registered OAuth Client Platforms (non-PII metadata)
+    match /oauth_clients/{clientId} {
+      allow get: if isValidId(clientId);
+      allow list: if resource.data.isSystemDemo == true || (isSignedIn() && resource.data.ownerId == request.auth.uid);
+      allow create: if isValidId(clientId)
+        && isVerifiedUser()
+        && isValidOAuthClient(incoming(), clientId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(clientId)
+        && isVerifiedUser()
+        && existing().isSystemDemo == false
+        && existing().ownerId == request.auth.uid
+        && isValidOAuthClient(incoming(), clientId)
+        && incoming().id == existing().id
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'description', 'platformType', 'appScheme', 'redirectUris', 'allowedScopes', 'accentColor', 'isPublicPkce', 'updatedAt'
+        ]);
+      allow delete: if isValidId(clientId)
+        && isVerifiedUser()
+        && existing().isSystemDemo == false
+        && existing().ownerId == request.auth.uid;
+    }
+
+    // Connected App Grants (owner-only)
+    match /oauth_grants/{grantId} {
+      allow get: if isValidId(grantId) && isSignedIn() && existing().ownerId == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+      allow create: if isValidId(grantId)
+        && isVerifiedUser()
+        && isValidOAuthGrant(incoming(), grantId)
+        && incoming().createdAt == request.time
+        && incoming().lastUsedAt == request.time;
+      allow update: if isValidId(grantId)
+        && isVerifiedUser()
+        && existing().ownerId == request.auth.uid
+        && isValidOAuthGrant(incoming(), grantId)
+        && incoming().id == existing().id
+        && incoming().ownerId == existing().ownerId
+        && incoming().clientId == existing().clientId
+        && incoming().createdAt == existing().createdAt
+        && incoming().lastUsedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['scope', 'revoked', 'lastUsedAt', 'clientName', 'accentColor', 'platformType'])
+        );
+      allow delete: if isValidId(grantId)
+        && isVerifiedUser()
+        && existing().ownerId == request.auth.uid;
+    }
+  }
+}

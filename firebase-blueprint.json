@@ -1,0 +1,221 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Universal VeloID user profile containing identity attributes shared across authorized platforms.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 160
+        },
+        "username": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "pattern": "^[a-zA-Z0-9._\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "phone": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 32
+        },
+        "avatarUrl": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 400
+        },
+        "bio": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 200
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "username", "displayName", "phone", "avatarUrl", "bio", "createdAt", "updatedAt"]
+    },
+    "OAuthClient": {
+      "title": "OAuthClient",
+      "description": "Registered third-party website or mobile application integrated with VeloID OAuth 2.0.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "description": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 160
+        },
+        "platformType": {
+          "type": "string",
+          "enum": ["web", "mobile", "multi"]
+        },
+        "appScheme": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 120
+        },
+        "redirectUris": {
+          "type": "array",
+          "description": "Registered web callback URLs or mobile app deep links (max 10)."
+        },
+        "allowedScopes": {
+          "type": "array",
+          "description": "Allowed OpenID scopes (max 6)."
+        },
+        "accentColor": {
+          "type": "string",
+          "pattern": "^#[0-9a-fA-F]{6}$"
+        },
+        "isPublicPkce": {
+          "type": "boolean"
+        },
+        "isSystemDemo": {
+          "type": "boolean"
+        },
+        "isVerified": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "name",
+        "description",
+        "platformType",
+        "appScheme",
+        "redirectUris",
+        "allowedScopes",
+        "accentColor",
+        "isPublicPkce",
+        "isSystemDemo",
+        "isVerified",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "OAuthGrant": {
+      "title": "OAuthGrant",
+      "description": "User authorization record linking a VeloID user to a connected external platform.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 180,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "clientId": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "clientName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "platformType": {
+          "type": "string",
+          "enum": ["web", "mobile", "multi"]
+        },
+        "accentColor": {
+          "type": "string",
+          "pattern": "^#[0-9a-fA-F]{6}$"
+        },
+        "scope": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "revoked": {
+          "type": "boolean"
+        },
+        "lastUsedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "clientId",
+        "clientName",
+        "platformType",
+        "accentColor",
+        "scope",
+        "revoked",
+        "lastUsedAt",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Owner-only user identity vault storing profile attributes and contact details."
+    },
+    "/oauth_clients/{clientId}": {
+      "schema": { "$ref": "#/entities/OAuthClient" },
+      "description": "Registered client platforms (websites and mobile apps) using VeloID for third-party login."
+    },
+    "/oauth_grants/{grantId}": {
+      "schema": { "$ref": "#/entities/OAuthGrant" },
+      "description": "Owner-only log of authorized client platforms and active consent scopes."
+    }
+  }
+}
